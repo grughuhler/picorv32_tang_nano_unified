@@ -17,11 +17,14 @@ See https://www.gowinsemi.com/en/ and register for an account.  Login
 and look for "Gowin EDA" under Products.  You can use either the
 educational version or the standard version.  The former requires no
 license.  For the standard version, you must request a license
-(currently free of charge) and, I think, renew it annually.  The
-educational version is an OK choice.
+(currently free of charge) and, I think, renew it annually.  I
+recommend the pro version.  As of the time of this writing,
+cache_psram_9k.v shows bit flip errors when built with the
+educational version (on Linux) but is fine when built with the
+pro version (on Windows).  I have no explanation for this.
 
-In my experience, the Windows version of the Gowin tools is easier to
-install and get going than the Linux version.
+In my experience, the Windows version of the Gowin tools is much
+easier to install and get going than the Linux version (alas).
 
 There are separate Gowin project files for the Tang Nano 9K and the 20K,
 but many verilog files, including top.v, are shared between the projects.
@@ -43,15 +46,13 @@ repository in the first place because they saw one of my videos.
 
 Check out https://www.youtube.com/@electronics.tinker
 
-SD card via SPI mode: https://youtu.be/gL6PjAvJDec
-
 There is a playlist for the PicoRV32.
 
 First video about PicoRV32: https://youtu.be/cq7ETOCPIBM.  See this
 for some installation and getting started tools.  Be aware that Gowin
 sometimes updates the toolchain.  I suggest using the latest.
 
-On Linux (Ubuntu 22.04 tested), I use openFPGALoader for loading the
+On Linux (Ubuntu 24.04 tested), I use openFPGALoader for loading the
 bitstream file onto the FPGA.  See that first video.  The Gowin
 Programmer in the IDE works fine on Windows.
 
@@ -72,12 +73,16 @@ build the verilog bitfile.  The bitfile contains the software in the
 form of SRAM initialization files.  There is no bootloader (at this
 time).
 
-On Windows, use the Gowin programmer within the IDE.  On Linux, the Gowin
-programmer has never worked for me so I use openFPGAloader (which I built
-from source).
+On Windows, use the Gowin programmer within the IDE.  On Linux, the
+Gowin programmer sometimes fails for me so I use openFPGAloader which
+can be built from source or, at least on Ubuntu 24.04, apt install
+openfpgaloader.
 
 Connect a terminal emulator to the USB-serial port that the Tang Nano board
-provides.  You should see something print when the FPGA starts.
+provides.  You should see something print when the FPGA starts.  I sometimes
+have problems with serial drivers for the Tang Nano boards.  On Linux, try
+"modprobe ftdi_sio" and you may need to tinker.  Putty works more reliably
+than TeraTerm on Windows, at least for me.
 
 Components
 ----------
@@ -87,8 +92,11 @@ components which include:
 
 * The RISC-V core (PicoRV32).
 * SRAM controller.
-* Adjustable amount of SRAM memory. See c_code/Makefile.  Default
-* size may be as low as 8192 bytes, but you can increase it.
+  - Adjustable amount of SRAM memory. See c_code/Makefile.  Default
+  - size may be as low as 8192 bytes, but you can increase it and may
+  - need to for the latest software.
+* PSRAM controller for Tang Nano 9K accessed via in-line cache.
+* SDRAM controller for Tang Nano 20K accessed via in-line cache.
 * Single clock used, speed adjustable via the Gowin rPLL.  See
   c_code/Makefile.
 * A small reset controller.

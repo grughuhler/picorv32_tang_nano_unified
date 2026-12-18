@@ -3,6 +3,7 @@
 module reset_control
 (
  input wire  clk,
+ input wire  pll_lock,
  input wire  reset_button,
  output wire reset_n
 );
@@ -26,7 +27,7 @@ module reset_control
    assign reset_n = &reset_count;
 
    always @(posedge clk)
-     if (reset_in)
+     if (reset_in | ~pll_lock)
        reset_count <= 'b0;
      else
        reset_count <= reset_count + !reset_n;

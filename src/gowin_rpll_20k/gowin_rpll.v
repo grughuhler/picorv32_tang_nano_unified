@@ -1,29 +1,31 @@
-//Copyright (C)2014-2024 Gowin Semiconductor Corporation.
+//Copyright (C)2014-2025 Gowin Semiconductor Corporation.
 //All rights reserved.
 //File Title: IP file
-//Tool Version: V1.9.9.03 Education (64-bit)
+//Tool Version: V1.9.12 (64-bit)
 //Part Number: GW2AR-LV18QN88C8/I7
 //Device: GW2AR-18
 //Device Version: C
-//Created Time: Mon Jul 22 12:00:53 2024
+//Created Time: Thu Dec  3 15:41:19 2026
 
-module Gowin_rPLL #(parameter IDIV_SEL=7, FBDIV_SEL=2, ODIV_SEL=64) (clkout, clkin);
+module Gowin_rPLL #(parameter IDIV_SEL=7, FBDIV_SEL=2, ODIV_SEL=64) (clkout, lock, clkoutp, clkin);
 
 output clkout;
+output lock;
+output clkoutp;
 input clkin;
 
-wire lock_o;
-wire clkoutp_o;
 wire clkoutd_o;
 wire clkoutd3_o;
+wire gw_vcc;
 wire gw_gnd;
 
+assign gw_vcc = 1'b1;
 assign gw_gnd = 1'b0;
 
 rPLL rpll_inst (
     .CLKOUT(clkout),
-    .LOCK(lock_o),
-    .CLKOUTP(clkoutp_o),
+    .LOCK(lock),
+    .CLKOUTP(clkoutp),
     .CLKOUTD(clkoutd_o),
     .CLKOUTD3(clkoutd3_o),
     .RESET(gw_gnd),
@@ -35,7 +37,7 @@ rPLL rpll_inst (
     .ODSEL({gw_gnd,gw_gnd,gw_gnd,gw_gnd,gw_gnd,gw_gnd}),
     .PSDA({gw_gnd,gw_gnd,gw_gnd,gw_gnd}),
     .DUTYDA({gw_gnd,gw_gnd,gw_gnd,gw_gnd}),
-    .FDLY({gw_gnd,gw_gnd,gw_gnd,gw_gnd})
+    .FDLY({gw_vcc,gw_vcc,gw_vcc,gw_vcc})
 );
 
 defparam rpll_inst.FCLKIN = "27";
@@ -45,8 +47,8 @@ defparam rpll_inst.DYN_FBDIV_SEL = "false";
 defparam rpll_inst.FBDIV_SEL = FBDIV_SEL;
 defparam rpll_inst.DYN_ODIV_SEL = "false";
 defparam rpll_inst.ODIV_SEL = ODIV_SEL;
-defparam rpll_inst.PSDA_SEL = "0000";
-defparam rpll_inst.DYN_DA_EN = "true";
+defparam rpll_inst.PSDA_SEL = "0101";
+defparam rpll_inst.DYN_DA_EN = "false";
 defparam rpll_inst.DUTYDA_SEL = "1000";
 defparam rpll_inst.CLKOUT_FT_DIR = 1'b1;
 defparam rpll_inst.CLKOUTP_FT_DIR = 1'b1;

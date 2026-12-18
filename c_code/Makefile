@@ -34,7 +34,7 @@
 # comments in conv_to_init.c.
 
 
-# Change memory size here
+# Change memory size here (13 or 14 needed for current software)
 SRAM_ADDR_WIDTH = 13
 
 # CLK_FREQ tells both software and Verilog the clock speed.  Change it
@@ -46,8 +46,11 @@ SRAM_ADDR_WIDTH = 13
 # frequency value.  It is passed to software by a -DCLK_FREQ=XXXX during
 # the build.
 
-# Change system clock speed here (MHz).
-CLK_FREQ = 9000000
+# Change system clock speed here (MHz).  Tang Nano 9K is optimized for
+# 33 MHz for SPRAM and Tang Nano 20K is optimized for 54 MHz for sdram.
+# Other values may work but with less margin and testing.  You can
+# experiment.
+CLK_FREQ = 33000000
 
 ifeq ($(MAKECMDGOALS),9k)
 BOARD = BOARD_9K
@@ -69,7 +72,7 @@ GCCVERSION = $(shell $(PREFIX)-gcc -dumpversion)
 
 COMMONFLAGS = -march=rv32i2p0 -mabi=ilp32
 CFLAGS = -mno-save-restore $(COMMONFLAGS) -nostartfiles -nostdlib -static \
-	-O1 -D$(BOARD)
+	-O1 -D$(BOARD) -g
 CPPFLAGS = -D$(BOARD)
 ASFLAGS = --defsym SRAM_ADDR_WIDTH=$(SRAM_ADDR_WIDTH) $(COMMONFLAGS)
 
@@ -122,8 +125,11 @@ conv_to_init: conv_to_init.c freq_search.c freq_search.h
 startup.o: startup.S
 	$(CC) $(CFLAGS) -DSRAM_ADDR_WIDTH=$(SRAM_ADDR_WIDTH) -c startup.S
 
-prog_9k.elf: startup.o $(COMMON_CSRCS:.c=.o) $(NANO9K_CSRCS:.c=.o)
-	$(CC) $(CFLAGS) -Tlink_cmd.ld -o prog_9k.elf startup.o \
+cache_test.o: cache_test.S
+	$(CC) $(CFLAGS) -c cache_test.S
+
+prog_9k.elf: startup.o $(COMMON_CSRCS:.c=.o) $(NANO9K_CSRCS:.c=.o) cache_test.o
+	$(CC) $(CFLAGS) -Tlink_cmd.ld -o prog_9k.elf startup.o cache_test.o \
               $(COMMON_CSRCS:.c=.o) $(NANO9K_CSRCS:.c=.o) $(LIBS)
 
 prog_9k.bin: prog_9k.elf conv_to_init 
@@ -135,8 +141,8 @@ prog_9k.bin: prog_9k.elf conv_to_init
 prog_9k.hex: prog_9k.bin conv_to_init
 	od -v -Ax -t x4 prog_9k.bin > prog_9k.hex
 
-prog_20k.elf: startup.o $(COMMON_CSRCS:.c=.o) $(NANO20K_CSRCS:.c=.o)
-	$(CC) $(CFLAGS) -Tlink_cmd.ld -o prog_20k.elf startup.o \
+prog_20k.elf: startup.o $(COMMON_CSRCS:.c=.o) $(NANO20K_CSRCS:.c=.o) cache_test.o
+	$(CC) $(CFLAGS) -Tlink_cmd.ld -o prog_20k.elf startup.o cache_test.o \
               $(COMMON_CSRCS:.c=.o) $(NANO20K_CSRCS:.c=.o) $(LIBS)
 
 prog_20k.bin: prog_20k.elf conv_to_init 
@@ -151,4 +157,4 @@ prog_20k.hex: prog_20k.bin conv_to_init
 clean:
 	rm -f prog_9k.elf prog_9k.hex prog_9k.bin prog_20k.elf prog_20k.hex \
 	      prog_20k.bin startup.o $(ALL_CSRCS:.c=.d) $(ALL_CSRCS:.c=.o) \
-              conv_to_init
+              conv_to_init cache_test.o

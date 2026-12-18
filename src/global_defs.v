@@ -1,1 +1,1 @@
-`define BOARD_20K
+`define BOARD_9K

@@ -26,34 +26,57 @@ In this SoC, slave (target) device has signals:
 //`define USE_LA
 
 module top (
-            input wire        clk_in, // Must be 27 MHz
-            input wire        reset_button,
-            input wire        button2,
+            input wire         clk_in, // Must be 27 MHz
+            input wire         reset_button,
+            input wire         button2,
 `ifdef BOARD_20K
-            output wire       ws2812b_din,
+            output wire        ws2812b_din,
 `endif
-            input wire        sd_miso,
-            output wire       sd_cs,
-            output wire       sd_mosi,
-            output wire       sd_clk,
-            input wire        uart_rx,
-            output wire       uart_tx,
+            input wire         sd_miso,
+            output wire        sd_cs,
+            output wire        sd_mosi,
+            output wire        sd_clk,
+            input wire         uart_rx,
+            output wire        uart_tx,
+`ifdef BOARD_9K
+    // GW1NR-9 embedded SiP PSRAM ports (2 x 32 Mbit HyperRAM dies; no .cst entries)
+    output wire [1:0]  O_psram_ck,
+    output wire [1:0]  O_psram_ck_n,
+    output wire [1:0]  O_psram_cs_n,
+    output wire [1:0]  O_psram_reset_n,
+    inout  wire [15:0] IO_psram_dq,
+    inout  wire [1:0]  IO_psram_rwds,
+`endif
+`ifdef BOARD_20K
+            // GW2AR-18 embedded SiP SDRAM ports (wire verbatim to top-level module; no .cst)
+            // For cached access to 8 MByte SDRAM
+            output wire        O_sdram_clk,
+            output wire        O_sdram_cke,
+            output wire        O_sdram_cs_n,
+            output wire        O_sdram_ras_n,
+            output wire        O_sdram_cas_n,
+            output wire        O_sdram_wen_n,
+            output wire [3:0]  O_sdram_dqm,
+            output wire [10:0] O_sdram_addr,
+            output wire [1:0]  O_sdram_ba,
+            inout wire [31:0]  IO_sdram_dq,
+`endif
 `ifdef USE_LA
-            output wire       clk_out,
-            output wire       mem_instr, 
-            output wire       mem_valid,
-            output wire       mem_ready,
-            output wire       b25,
-            output wire       b24,
-            output wire       b17,
-            output wire       b16,
-            output wire       b09,
-            output wire       b08,
-            output wire       b01,
-            output wire       b00,
-            output wire [3:0] mem_wstrb,
+            output wire        clk_out,
+            output wire        mem_instr, 
+            output wire        mem_valid,
+            output wire        mem_ready,
+            output wire        b25,
+            output wire        b24,
+            output wire        b17,
+            output wire        b16,
+            output wire        b09,
+            output wire        b08,
+            output wire        b01,
+            output wire        b00,
+            output wire [3:0]  mem_wstrb,
 `endif
-            output wire [5:0] leds
+            output wire [5:0]  leds
             );
 
    parameter BARREL_SHIFTER = 0;
@@ -71,10 +94,15 @@ module top (
    parameter [31:0] PROGADDR_RESET = 32'h0000_0000;
    parameter [31:0] PROGADDR_IRQ = 32'h0000_0010;
 
+   parameter [31:0] CACHE_RAM_BASE = 32'h0080_0000;
+   parameter [31:0] CACHE_RAM_SIZE = 32'h0080_0000;
+
    // This include gets SRAM_ADDR_WIDTH from software build process
    `include "sys_parameters.v"
 
    wire                       clk;
+   wire                       clkp;
+   wire                       pll_lock;
    wire                       reset_n; 
    wire                       mem_valid;
    wire                       mem_instr;
@@ -105,6 +133,9 @@ module top (
    wire                       ws2812b_sel;
    wire                       ws2812b_ready;
 `endif
+   wire                       cache_ram_sel;
+   wire                       cache_ram_ready;
+   wire [31:0]                cache_ram_data_o;
    wire                       sd_spi_sel;
    wire                       sd_spi_ready;
    wire [31:0]                sd_spi_data_o;
@@ -129,12 +160,16 @@ module top (
    // Set clk's frequency to CLK_FREQ from c_code/Makefile
    Gowin_rPLL #(.IDIV_SEL(IDIV_SEL), .FBDIV_SEL(FBDIV_SEL), .ODIV_SEL(ODIV_SEL)) main_pll (
       .clkout(clk),
+      .lock(pll_lock),
+      .clkoutp(clkp),
       .clkin(clk_in)
    );
 
    // Establish memory map for all slaves:
    //    SRAM 00000000 - 0001ffff
    //  uflash 00020000 - 00032fff  (9K only)
+   //   psram 00800000 - 00ffffff  (9k only)
+   //   sdram 00800000 - 00ffffff  (20k only)
    //    LED  80000000
    //    UART 80000008 - 8000000f
    //    CDT  80000010 - 80000013
@@ -151,6 +186,8 @@ module top (
 `ifdef BOARD_20K
    assign ws2812b_sel = mem_valid && (mem_addr == 32'h80000020);
 `endif
+
+   assign cache_ram_sel = mem_valid && ((mem_addr & ~(CACHE_RAM_SIZE - 32'd1)) == CACHE_RAM_BASE);
    assign sd_spi_sel = mem_valid && ((mem_addr & 32'hfffffff0) == 32'h80000030);
 
    // Core can proceed based on which slave was targetted and is now ready.
@@ -162,7 +199,7 @@ module top (
 `ifdef BOARD_20K
         ws2812b_ready |
 `endif
-        sd_spi_sel | default_ready);
+        cache_ram_ready | sd_spi_sel | default_ready);
 
    // Select which slave's output data is to be fed to core.
    assign mem_rdata = sram_sel    ? sram_data_o :
@@ -171,8 +208,9 @@ module top (
 `ifdef BOARD_9K
                       uflash_sel  ? uflash_data_o :
 `endif
-                      sd_spi_sel  ? sd_spi_data_o :
-                      cdt_sel     ? cdt_data_o  : 32'hdeadbeef;
+                      cache_ram_sel ? cache_ram_data_o :
+                      sd_spi_sel    ? sd_spi_data_o :
+                      cdt_sel       ? cdt_data_o  : 32'hdeadbeef;
 
    assign leds = ~leds_data_o[5:0]; // Connect to the LEDs off the FPGA
 
@@ -186,7 +224,7 @@ module top (
 `ifdef BOARD_20K
                        !ws2812b_sel &
 `endif
-                       !sd_spi_sel & !cdt_sel;
+                       !cache_ram_sel & !sd_spi_sel & !cdt_sel;
 
    always @(posedge clk or negedge reset_n)
      if (!reset_n)
@@ -200,6 +238,7 @@ module top (
    reset_control reset_controller
      (
       .clk(clk),
+      .pll_lock(pll_lock),
       .reset_button(reset_button),
       .reset_n(reset_n)
       );
@@ -241,9 +280,53 @@ module top (
       .ws2812b_ready(ws2812b_ready),
       .to_din(ws2812b_din)
       );
+
+    cache_sdram_20k cache_sdram_20k_inst
+      (
+       .clk(clk),
+       .clk_sdram(clkp),
+       .reset_n(reset_n),
+       .sel(cache_ram_sel),
+       .wstrb(mem_wstrb),
+       .addr(mem_addr[22:2]), // word address
+       .data_i(mem_wdata),
+       .ready(cache_ram_ready),
+       .data_o(cache_ram_data_o),
+       // GW2AR-18 embedded SiP SDRAM ports (wire verbatim to top-level module; no .cst)
+       .O_sdram_clk(O_sdram_clk),
+       .O_sdram_cke(O_sdram_cke),
+       .O_sdram_cs_n(O_sdram_cs_n),
+       .O_sdram_ras_n(O_sdram_ras_n),
+       .O_sdram_cas_n(O_sdram_cas_n),
+       .O_sdram_wen_n(O_sdram_wen_n),
+       .O_sdram_dqm(O_sdram_dqm),
+       .O_sdram_addr(O_sdram_addr),
+       .O_sdram_ba(O_sdram_ba),
+       .IO_sdram_dq(IO_sdram_dq)
+       );
 `endif
 
 `ifdef BOARD_9K
+    cache_psram_9k cache_psram_9k_inst
+      (
+       .clk(clk), // clk
+       .clk_psram(clkp), // clkp
+       .reset_n(reset_n), // reset_n
+       .sel(cache_ram_sel),
+       .wstrb(mem_wstrb),
+       .addr(mem_addr[22:2]), // word address
+       .data_i(mem_wdata),
+       .ready(cache_ram_ready),
+       .data_o(cache_ram_data_o),
+       // GW1NR-9 embedded SiP PSRAM ports (2 x 32 Mbit HyperRAM dies; no .cst entries)
+       .O_psram_ck(O_psram_ck),
+       .O_psram_ck_n(O_psram_ck_n),
+       .O_psram_cs_n(O_psram_cs_n),
+       .O_psram_reset_n(O_psram_reset_n),
+       .IO_psram_dq(IO_psram_dq),
+       .IO_psram_rwds(IO_psram_rwds)
+       );
+
    uflash #(.CLK_FREQ(CLK_FREQ)) uflash0 (
      .reset_n(reset_n),
      .clk(clk),
