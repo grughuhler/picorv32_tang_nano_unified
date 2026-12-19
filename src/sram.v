@@ -10,7 +10,7 @@ module sram
     input wire                 reset_n,
     input wire                 sram_sel,
     input wire [3:0]           wstrb,
-    input wire [SRAM_ADDR_WIDTH + 1:0] addr,
+    input wire [SRAM_ADDR_WIDTH - 1:0] addr,
     input wire [31:0]          sram_data_i,
     output wire                sram_ready,
     output wire [31:0]         sram_data_o
@@ -30,7 +30,7 @@ sram8
     .reset_n(reset_n),
     .ce(sram_sel), 
     .wre(wstrb[3]),
-    .addr(addr[SRAM_ADDR_WIDTH + 1:2]),
+    .addr(addr[SRAM_ADDR_WIDTH - 1:0]),
     .data_in(sram_data_i[31:24]),
     .data_out(sram_data_o[31:24])
     );
@@ -45,7 +45,7 @@ sram8
     .reset_n(reset_n),
     .ce(sram_sel), 
     .wre(wstrb[2]),
-    .addr(addr[SRAM_ADDR_WIDTH + 1:2]),
+    .addr(addr[SRAM_ADDR_WIDTH - 1:0]),
     .data_in(sram_data_i[23:16]),
     .data_out(sram_data_o[23:16])
     );
@@ -60,7 +60,7 @@ sram8
     .reset_n(reset_n),
     .ce(sram_sel), 
     .wre(wstrb[1]),
-    .addr(addr[SRAM_ADDR_WIDTH + 1:2]),
+    .addr(addr[SRAM_ADDR_WIDTH - 1:0]),
     .data_in(sram_data_i[15:8]),
     .data_out(sram_data_o[15:8])
     );
@@ -75,7 +75,7 @@ sram8
     .reset_n(reset_n),
     .ce(sram_sel), 
     .wre(wstrb[0]),
-    .addr(addr[SRAM_ADDR_WIDTH + 1:2]),
+    .addr(addr[SRAM_ADDR_WIDTH - 1:0]),
     .data_in(sram_data_i[7:0]),
     .data_out(sram_data_o[7:0])
     );

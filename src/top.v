@@ -345,7 +345,7 @@ module top (
       .reset_n(reset_n),
       .sram_sel(sram_sel),
       .wstrb(mem_wstrb),
-      .addr(mem_addr[SRAM_ADDR_WIDTH + 1:0]),
+      .addr(mem_addr[SRAM_ADDR_WIDTH + 1:2]),
       .sram_data_i(mem_wdata),
       .sram_ready(sram_ready),
       .sram_data_o(sram_data_o)
